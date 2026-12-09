@@ -97,7 +97,7 @@
       <summary>Play a sound each time the Wi-Fi jumps between access points</summary>
     </key>
     <key name="roam-sound" type="s">
-      <default>'rana'</default>
+      <default>'pop7'</default>
       <summary>Sound for Wi-Fi jumps: name of a bundled sound (rana, salto, pop7, pop9), absolute path of a sound file, or a sound theme event name</summary>
     </key>
     <key name="pin-auto-release" type="b">
