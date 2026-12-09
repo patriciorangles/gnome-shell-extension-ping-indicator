@@ -36,7 +36,9 @@ Pensado para redes con varios equipos con el mismo nombre (mesh, repetidores, ba
   - si quedas desconectado y el punto fijado ya no se alcanza (reintenta cada N segundos),
   - si el punto fijado se vuelve débil y otro de la misma red se ve claramente mejor.
 - **Conectarte a otras redes** desde el mismo menú: las guardadas se activan directo; las nuevas piden la contraseña con el diálogo de GNOME (las marcadas con 🔒 son protegidas).
-- Opción "Probar ícono de rebote (8 s)" para ver cómo se vería.
+- **Candado verde** en el panel mientras haya un punto de acceso fijado, para no olvidarlo. Si hay rebote, se muestra el ícono rojo en su lugar.
+- **Sonido al saltar** de punto de acceso (rana, boing o sonidos del sistema), para enterarte aunque estés concentrado en otra cosa. Suena una vez cada 3 s como máximo.
+- Opción "Probar ícono y sonido de rebote (8 s)" para ver y oír cómo sería.
 
 ### 5. Configuración visual
 Ventana de preferencias (Extensiones → Ping Indicator ⚙) con tres pestañas:
@@ -45,7 +47,7 @@ Ventana de preferencias (Extensiones → Ping Indicator ⚙) con tres pestañas:
 |---|---|
 | General | Dirección del router, servidor de internet, intervalos (normal y con problemas), mostrar/ocultar la latencia junto al ícono |
 | Umbrales | Latencia "bueno" y "medio" (ms) para el router y para internet |
-| Estabilidad | Pings por ráfaga; pérdida y jitter que marcan inestabilidad (router e internet); diagnóstico mtr (activar y espera); confirmaciones de cambio de estado y de corte total; Wi-Fi (vigilar saltos, saltos para avisar, ventana, soltar el punto fijo al suspender / cuando deje de servir / espera) |
+| Estabilidad | Pings por ráfaga; pérdida y jitter que marcan inestabilidad (router e internet); diagnóstico mtr (activar y espera); confirmaciones de cambio de estado y de corte total; Wi-Fi (vigilar saltos, saltos para avisar, ventana, candado verde, sonido de salto y su elección con botón Probar, soltar el punto fijo al suspender / cuando deje de servir / espera) |
 
 ## Instalación
 
@@ -73,6 +75,7 @@ Luego **cierra sesión y vuelve a entrar** (en Wayland no se puede recargar la s
 | `prefs.js` | Ventana de preferencias |
 | `schemas/` | Claves GSettings |
 | `icons/` | Íconos del panel |
+| `sounds/` | Sonidos del aviso de salto |
 | `test-*.js` | Pruebas |
 
 ## Pruebas

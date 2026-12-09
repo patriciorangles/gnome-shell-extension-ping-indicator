@@ -88,6 +88,18 @@
       <default>300</default>
       <summary>Seconds in which access point switches are counted</summary>
     </key>
+    <key name="pin-icon-show" type="b">
+      <default>true</default>
+      <summary>Show a green lock icon in the panel while an access point is pinned</summary>
+    </key>
+    <key name="roam-sound-enabled" type="b">
+      <default>true</default>
+      <summary>Play a sound each time the Wi-Fi jumps between access points</summary>
+    </key>
+    <key name="roam-sound" type="s">
+      <default>'rana'</default>
+      <summary>Sound for Wi-Fi jumps: rana, salto, bell or warning</summary>
+    </key>
     <key name="pin-auto-release" type="b">
       <default>true</default>
       <summary>Go back to automatic when the pinned access point stops being useful (unreachable or weak)</summary>

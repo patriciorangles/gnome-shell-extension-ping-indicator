@@ -147,6 +147,17 @@ export class WifiWatcher {
         return !!(wireless && wireless.get_bssid());
     }
 
+    // ¿Está fijado un punto de acceso ahora? Mira el perfil de la conexión
+    // activa en vivo (también vale si se fijó con nmcli o antes de arrancar);
+    // si no hay conexión activa, usa el último perfil conocido.
+    isPinned() {
+        const activeConn = this._device ? this._device.get_active_connection() : null;
+        const remote = activeConn ? activeConn.get_connection() : null;
+        if (remote) this._profile = remote;
+        const wireless = this._profile ? this._profile.get_setting_wireless() : null;
+        return !!(wireless && wireless.get_bssid());
+    }
+
     // ¿El Wi-Fi está sin punto de acceso ahora mismo?
     isDisconnected() {
         return !!this._device && !this._device.get_active_access_point();

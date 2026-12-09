@@ -112,6 +112,8 @@ class PingIndicator extends PanelMenu.Button {
         // la muestra unos segundos sin tocar el estado real de rebote.
         this._badgePreview = false;
         this._badgePreviewId = 0;
+        this._lastRoamSound = 0;       // para no repetir el sonido en ráfaga (s, monotónico)
+        this._soundCancellable = null;
         // Reglas que sueltan solas el punto fijo cuando deja de servir.
         this._lostChecks = 0;          // revisiones seguidas desconectado con punto fijo
         this._pinWeakSince = 0;        // desde cuándo el punto fijo es "débil" (s, monotónico)
@@ -165,7 +167,19 @@ class PingIndicator extends PanelMenu.Button {
 
         this.box.add_child(this.localGroup);
         this.box.add_child(this.internetGroup);
+        // Candado verde: avisa que hay un punto de acceso fijado (se suele
+        // olvidar). Convive con la insignia de rebote: si hay rebote, manda esa.
+        this.pinIcon = new St.Icon({
+            icon_size: 18,
+            style_class: 'system-status-icon',
+            visible: false
+        });
+        this.pinIcon.set_gicon(
+            Gio.icon_new_for_string(`${this._extensionPath}/icons/wifi-pinned.svg`)
+        );
+
         this.box.add_child(this.roamIcon);
+        this.box.add_child(this.pinIcon);
         this.add_child(this.box);
 
         // Crear menú de configuración (forma compatible)
@@ -255,7 +269,7 @@ class PingIndicator extends PanelMenu.Button {
                 'internet-good-threshold', 'internet-medium-threshold',
                 'local-loss-threshold', 'local-jitter-threshold',
                 'internet-loss-threshold', 'internet-jitter-threshold',
-                'roam-flap-threshold', 'roam-flap-window',
+                'roam-flap-threshold', 'roam-flap-window', 'pin-icon-show',
             ];
             this._cosmeticHandlers = cosmeticKeys.map(key =>
                 this._settings.connect(`changed::${key}`, () => this._updateIconsAndTooltip())
@@ -680,6 +694,7 @@ class PingIndicator extends PanelMenu.Button {
         this._wifiFlapping = false;
         if (this._disposed) return;
         this.roamIcon.visible = false;
+        this.pinIcon.visible = false;
         this._wifiSubMenu.visible = false;
     }
 
@@ -800,6 +815,7 @@ class PingIndicator extends PanelMenu.Button {
             ? 'cambió de banda en el mismo equipo'
             : 'cambió de equipo';
         this._logEvent('info', `Wi-Fi "${ev.ssid}": ${kind}, ${desc(ev.from)} → ${desc(ev.to)}`);
+        this._playRoamSound();
         try {
             this._updateWifiBadge();
         } catch (e) {
@@ -871,6 +887,42 @@ class PingIndicator extends PanelMenu.Button {
             }
         }
         this.roamIcon.visible = this._wifiFlapping || this._badgePreview;
+
+        // Candado: solo con punto fijado, si la opción está activa y no hay
+        // rebote que mostrar (la insignia roja tiene prioridad).
+        let pinned = false;
+        try {
+            pinned = !!this._wifi && this._wifi.isPinned();
+        } catch (e) {
+            pinned = false;
+        }
+        this.pinIcon.visible = pinned && !this.roamIcon.visible &&
+            this._settings.get_boolean('pin-icon-show');
+    }
+
+    // Sonido de aviso al saltar de punto de acceso (configurable). Un solo
+    // sonido cada 3 s para que una ráfaga de saltos no se vuelva una metralleta.
+    _playRoamSound(force = false) {
+        if (this._disposed) return;
+        if (!force && !this._settings.get_boolean('roam-sound-enabled')) return;
+        const now = GLib.get_monotonic_time() / 1000000;
+        if (!force && now - this._lastRoamSound < 3) return;
+        this._lastRoamSound = now;
+        try {
+            const player = global.display.get_sound_player();
+            if (this._soundCancellable) this._soundCancellable.cancel();
+            this._soundCancellable = new Gio.Cancellable();
+            const name = this._settings.get_string('roam-sound');
+            if (name === 'rana' || name === 'salto') {
+                const file = Gio.File.new_for_path(`${this._extensionPath}/sounds/${name}.wav`);
+                player.play_from_file(file, 'Salto de punto de acceso Wi-Fi', this._soundCancellable);
+            } else {
+                player.play_from_theme(name === 'warning' ? 'dialog-warning' : 'bell',
+                    'Salto de punto de acceso Wi-Fi', this._soundCancellable);
+            }
+        } catch (e) {
+            console.error(`[ping-indicator] no se pudo reproducir el sonido: ${e}`);
+        }
     }
 
     // Muestra la insignia de rebote unos segundos, solo para ver cómo luce y
@@ -883,6 +935,8 @@ class PingIndicator extends PanelMenu.Button {
         }
         this._badgePreview = true;
         this.roamIcon.visible = true;
+        this.pinIcon.visible = false;
+        this._playRoamSound(true);
         this._badgePreviewId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, PREVIEW_SECONDS, () => {
             this._badgePreviewId = 0;
             this._badgePreview = false;
@@ -898,8 +952,13 @@ class PingIndicator extends PanelMenu.Button {
     }
 
     _wifiTooltipLine() {
-        if (!this._wifiFlapping) return '';
-        return `\n\n⚠ Wi-Fi: saltando entre puntos de acceso (${this._wifiFlapCount} cambios recientes). Menú → Wi-Fi para fijar uno.`;
+        if (this._wifiFlapping) {
+            return `\n\n⚠ Wi-Fi: saltando entre puntos de acceso (${this._wifiFlapCount} cambios recientes). Menú → Wi-Fi para fijar uno.`;
+        }
+        if (this.pinIcon.visible) {
+            return '\n\n🔒 Wi-Fi: punto de acceso fijado. Menú → Wi-Fi → Automático para soltarlo.';
+        }
+        return '';
     }
 
     _rebuildWifiMenu() {
@@ -984,7 +1043,7 @@ class PingIndicator extends PanelMenu.Button {
         }
 
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        const preview = new PopupMenu.PopupMenuItem(`Probar ícono de rebote (${PREVIEW_SECONDS} s)`);
+        const preview = new PopupMenu.PopupMenuItem(`Probar ícono y sonido de rebote (${PREVIEW_SECONDS} s)`);
         preview.connect('activate', () => this._previewBadge());
         menu.addMenuItem(preview);
     }
@@ -1067,6 +1126,10 @@ class PingIndicator extends PanelMenu.Button {
             this._wifiHandler = null;
         }
         this._stopWifiWatcher();
+        if (this._soundCancellable) {
+            this._soundCancellable.cancel();
+            this._soundCancellable = null;
+        }
         if (this._wifiLostTimerId) {
             GLib.source_remove(this._wifiLostTimerId);
             this._wifiLostTimerId = 0;

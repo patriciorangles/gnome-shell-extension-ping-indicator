@@ -127,6 +127,8 @@ GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
         assert(watcher.savedProfileFor('__red_que_no_existe__') === null, 'savedProfileFor devuelve null si no hay perfil');
         print(`   hasPin: ${watcher.hasPin()} | isDisconnected: ${watcher.isDisconnected()} | isPinWeak: ${watcher.isPinWeak(30, 25)}`);
         assert(watcher.isDisconnected() === (snap.ssid === null), 'isDisconnected coincide con la foto');
+        print(`   isPinned: ${watcher.isPinned()}`);
+        assert(watcher.isPinned() === !!snap.pinned, 'isPinned coincide con el punto fijado de la foto');
     }
     watcher.stop();
     loop.quit();

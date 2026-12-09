@@ -13,6 +13,9 @@ cp extension.js netcheck.js wifi.js wifi-logic.js metadata.json prefs.js stylesh
 # no se queden colgados en la instalación de versiones anteriores.
 rm -rf "$EXT_DIR/icons"
 cp -r icons "$EXT_DIR/"
+# Sonidos del aviso de salto (rana, boing)
+rm -rf "$EXT_DIR/sounds"
+cp -r sounds "$EXT_DIR/"
 cp schemas/*.xml "$EXT_DIR/schemas/"
 
 # Compilar esquemas

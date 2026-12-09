@@ -37,6 +37,9 @@ const PrefsKeys = {
     PIN_AUTO_RELEASE: 'pin-auto-release',
     PIN_RELEASE_DELAY: 'pin-release-delay',
     PIN_RELEASE_ON_SLEEP: 'pin-release-on-sleep',
+    PIN_ICON_SHOW: 'pin-icon-show',
+    ROAM_SOUND_ENABLED: 'roam-sound-enabled',
+    ROAM_SOUND: 'roam-sound',
 
     // Novedades: confirmación de cambios de estado
     STATE_CONFIRMATIONS: 'state-confirmations',
@@ -388,6 +391,57 @@ export default class PingIndicatorPreferences extends ExtensionPreferences {
         });
         settings.bind(PrefsKeys.ROAM_FLAP_WINDOW, roamWindowRow, 'value', Gio.SettingsBindFlags.DEFAULT);
         wifiGroup.add(roamWindowRow);
+
+        // Candado verde mientras haya un punto de acceso fijado
+        const pinIconRow = new Adw.SwitchRow({
+            title: _('Mostrar candado verde cuando hay un punto fijado'),
+            subtitle: _('Para no olvidar que estás fijado a un punto de acceso. Si hay rebote, se muestra el ícono rojo en su lugar')
+        });
+        settings.bind(PrefsKeys.PIN_ICON_SHOW, pinIconRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        wifiGroup.add(pinIconRow);
+
+        // Sonido al saltar de punto de acceso
+        const soundRow = new Adw.SwitchRow({
+            title: _('Sonido al saltar de punto de acceso'),
+            subtitle: _('Para enterarte aunque estés concentrado en otra cosa (suena una vez cada 3 segundos como máximo)')
+        });
+        settings.bind(PrefsKeys.ROAM_SOUND_ENABLED, soundRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        wifiGroup.add(soundRow);
+
+        const SOUNDS = [
+            ['rana', _('Rana (ribbit)')],
+            ['salto', _('Salto (boing)')],
+            ['bell', _('Campana del sistema')],
+            ['warning', _('Alerta del sistema')]
+        ];
+        const soundChoiceRow = new Adw.ComboRow({
+            title: _('Sonido'),
+            model: Gtk.StringList.new(SOUNDS.map(s => s[1]))
+        });
+        const currentSound = settings.get_string(PrefsKeys.ROAM_SOUND);
+        soundChoiceRow.selected = Math.max(0, SOUNDS.findIndex(s => s[0] === currentSound));
+        soundChoiceRow.connect('notify::selected', () => {
+            settings.set_string(PrefsKeys.ROAM_SOUND, SOUNDS[soundChoiceRow.selected][0]);
+        });
+        settings.bind(PrefsKeys.ROAM_SOUND_ENABLED, soundChoiceRow, 'sensitive', Gio.SettingsBindFlags.GET);
+
+        const testButton = new Gtk.Button({
+            label: _('Probar'),
+            valign: Gtk.Align.CENTER
+        });
+        testButton.connect('clicked', () => {
+            const name = SOUNDS[soundChoiceRow.selected][0];
+            const argv = (name === 'rana' || name === 'salto')
+                ? ['pw-play', `${this.path}/sounds/${name}.wav`]
+                : ['canberra-gtk-play', '-i', name === 'warning' ? 'dialog-warning' : 'bell'];
+            try {
+                Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE);
+            } catch (e) {
+                console.error(`[ping-indicator] no se pudo probar el sonido: ${e}`);
+            }
+        });
+        soundChoiceRow.add_suffix(testButton);
+        wifiGroup.add(soundChoiceRow);
 
         const pinSleepRow = new Adw.SwitchRow({
             title: _('Soltar el punto fijo al suspender'),
