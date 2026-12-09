@@ -1,6 +1,7 @@
 import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import { ExtensionPreferences, gettext as _ } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 const PrefsKeys = {
@@ -46,6 +47,72 @@ const PrefsKeys = {
     OUTAGE_ENTER_CONFIRMATIONS: 'outage-enter-confirmations',
     OUTAGE_LEAVE_CONFIRMATIONS: 'outage-leave-confirmations'
 };
+
+
+// Sonidos propios de la extensión: nombre amigable (el resto usa el nombre del archivo).
+const BUNDLED_LABELS = {
+    rana: 'Rana (ribbit)',
+    salto: 'Salto (boing)',
+    pop7: 'Pop corto',
+    pop9: 'Pop burbuja'
+};
+const SOUND_EXTENSIONS = ['.wav', '.oga', '.ogg', '.opus'];
+const SOUND_MAX_BYTES = 1024 * 1024;   // los avisos son cortos; se omiten pistas largas
+const SOUND_SKIP_DIRS = ['alsa', 'sf2', 'sf3', 'sfz', 'speech-dispatcher'];
+
+// Recorre una carpeta (hasta `depth` niveles) y junta los archivos de audio.
+function collectSounds(dir, theme, depth, out) {
+    let enumerator;
+    try {
+        enumerator = dir.enumerate_children('standard::name,standard::type,standard::size',
+            Gio.FileQueryInfoFlags.NONE, null);
+    } catch (e) {
+        return;
+    }
+    let info;
+    while ((info = enumerator.next_file(null))) {
+        const name = info.get_name();
+        const child = dir.get_child(name);
+        if (info.get_file_type() === Gio.FileType.DIRECTORY) {
+            if (depth > 0 && !(theme === null && SOUND_SKIP_DIRS.includes(name)))
+                collectSounds(child, theme === null ? name : theme, depth - 1, out);
+        } else if (SOUND_EXTENSIONS.some(ext => name.toLowerCase().endsWith(ext)) &&
+                   info.get_size() <= SOUND_MAX_BYTES &&
+                   !name.startsWith('audio-channel-') && name !== 'audio-test-signal.oga') {
+            out.push({
+                value: child.get_path(),
+                label: `Sistema · ${theme ?? 'sonidos'} · ${name.replace(/\.[^.]+$/, '')}`
+            });
+        }
+    }
+}
+
+// Lista de sonidos disponibles AHORA: los de la extensión y todos los que haya
+// en las carpetas de sonidos del sistema y del usuario. Se calcula cada vez
+// que se abren las preferencias, así un sonido nuevo aparece solo.
+function listSounds(extensionPath) {
+    const sounds = [];
+    const bundledDir = Gio.File.new_for_path(`${extensionPath}/sounds`);
+    const bundled = [];
+    collectSounds(bundledDir, 'propio', 0, bundled);
+    for (const s of bundled.filter(s => s.value.endsWith('.wav'))) {
+        const id = s.value.slice(s.value.lastIndexOf('/') + 1, -4);
+        sounds.push({value: id, label: BUNDLED_LABELS[id] ?? `Propio · ${id}`, path: s.value});
+    }
+
+    const system = [];
+    for (const base of ['/usr/share/sounds', '/usr/local/share/sounds',
+        `${GLib.get_user_data_dir()}/sounds`])
+        collectSounds(Gio.File.new_for_path(base), null, 3, system);
+    system.sort((a, b) => a.label.localeCompare(b.label));
+    const seen = new Set();
+    for (const s of system) {
+        if (seen.has(s.label)) continue;   // mismo tema/nombre en varias carpetas (stereo/…)
+        seen.add(s.label);
+        sounds.push({value: s.value, label: s.label, path: s.value});
+    }
+    return sounds;
+}
 
 export default class PingIndicatorPreferences extends ExtensionPreferences {
     _init() {
@@ -408,28 +475,17 @@ export default class PingIndicatorPreferences extends ExtensionPreferences {
         settings.bind(PrefsKeys.ROAM_SOUND_ENABLED, soundRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         wifiGroup.add(soundRow);
 
-        // [valor guardado, etiqueta, ¿es un archivo propio (sounds/*.wav)?]
-        const SOUNDS = [
-            ['rana', _('Rana (ribbit)'), true],
-            ['salto', _('Salto (boing)'), true],
-            ['pop7', _('Pop corto'), true],
-            ['pop9', _('Pop burbuja'), true],
-            ['bell', _('Sistema: campana'), false],
-            ['dialog-warning', _('Sistema: alerta'), false],
-            ['dialog-information', _('Sistema: aviso'), false],
-            ['message-new-instant', _('Sistema: mensaje nuevo'), false],
-            ['device-added', _('Sistema: dispositivo conectado'), false],
-            ['device-removed', _('Sistema: dispositivo desconectado'), false],
-            ['complete', _('Sistema: completado'), false]
-        ];
+        const SOUNDS = listSounds(this.path);
         const soundChoiceRow = new Adw.ComboRow({
             title: _('Sonido'),
-            model: Gtk.StringList.new(SOUNDS.map(s => s[1]))
+            model: Gtk.StringList.new(SOUNDS.map(s => s.label)),
+            enable_search: true,
+            expression: Gtk.PropertyExpression.new(Gtk.StringObject, null, 'string')
         });
         const currentSound = settings.get_string(PrefsKeys.ROAM_SOUND);
-        soundChoiceRow.selected = Math.max(0, SOUNDS.findIndex(s => s[0] === currentSound));
+        soundChoiceRow.selected = Math.max(0, SOUNDS.findIndex(s => s.value === currentSound));
         soundChoiceRow.connect('notify::selected', () => {
-            settings.set_string(PrefsKeys.ROAM_SOUND, SOUNDS[soundChoiceRow.selected][0]);
+            settings.set_string(PrefsKeys.ROAM_SOUND, SOUNDS[soundChoiceRow.selected].value);
         });
         settings.bind(PrefsKeys.ROAM_SOUND_ENABLED, soundChoiceRow, 'sensitive', Gio.SettingsBindFlags.GET);
 
@@ -438,10 +494,9 @@ export default class PingIndicatorPreferences extends ExtensionPreferences {
             valign: Gtk.Align.CENTER
         });
         testButton.connect('clicked', () => {
-            const [name, , bundled] = SOUNDS[soundChoiceRow.selected];
-            const argv = bundled
-                ? ['pw-play', `${this.path}/sounds/${name}.wav`]
-                : ['canberra-gtk-play', '-i', name];
+            const choice = SOUNDS[soundChoiceRow.selected];
+            if (!choice) return;
+            const argv = ['pw-play', choice.path];
             try {
                 Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE);
             } catch (e) {

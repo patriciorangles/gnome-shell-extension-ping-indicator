@@ -98,7 +98,7 @@
     </key>
     <key name="roam-sound" type="s">
       <default>'rana'</default>
-      <summary>Sound for Wi-Fi jumps: rana, salto, pop7, pop9 or the name of a system sound theme event</summary>
+      <summary>Sound for Wi-Fi jumps: name of a bundled sound (rana, salto, pop7, pop9), absolute path of a sound file, or a sound theme event name</summary>
     </key>
     <key name="pin-auto-release" type="b">
       <default>true</default>

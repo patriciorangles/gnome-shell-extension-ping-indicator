@@ -34,10 +34,13 @@ const DEFAULT_INTERNET_HOST = '8.8.8.8';
 
 // Segundos que dura la vista previa de la insignia ("Probar ícono").
 const PREVIEW_SECONDS = 8;
-// Sonidos del aviso de salto: los propios viven en sounds/<nombre>.wav; el
-// resto del valor de 'roam-sound' es el nombre de un evento del tema de
-// sonidos del sistema (bell, dialog-warning, message-new-instant…).
-const BUNDLED_SOUNDS = ['rana', 'salto', 'pop7', 'pop9'];
+// Sonido del aviso de salto ('roam-sound'). Puede ser:
+//  - la ruta absoluta de un archivo de audio (carpetas de sonidos del sistema
+//    o del usuario: las preferencias las escanean, así que cualquier sonido
+//    nuevo que se agregue ahí se puede elegir sin tocar la extensión),
+//  - el nombre de un sonido propio de la extensión (sounds/<nombre>.wav), o
+//  - el nombre de un evento del tema de sonidos (bell, dialog-warning…).
+const FALLBACK_SOUND_EVENT = 'bell';
 
 // Orden de severidad de cada tier, para saber si un cambio es una mejora o
 // un empeoramiento (y decidir el nivel del log: info al mejorar, warning al
@@ -917,11 +920,18 @@ class PingIndicator extends PanelMenu.Button {
             if (this._soundCancellable) this._soundCancellable.cancel();
             this._soundCancellable = new Gio.Cancellable();
             const name = this._settings.get_string('roam-sound');
-            if (BUNDLED_SOUNDS.includes(name)) {
-                const file = Gio.File.new_for_path(`${this._extensionPath}/sounds/${name}.wav`);
-                player.play_from_file(file, 'Salto de punto de acceso Wi-Fi', this._soundCancellable);
+            const bundled = `${this._extensionPath}/sounds/${name}.wav`;
+            if (name.startsWith('/') && GLib.file_test(name, GLib.FileTest.EXISTS)) {
+                player.play_from_file(Gio.File.new_for_path(name),
+                    'Salto de punto de acceso Wi-Fi', this._soundCancellable);
+            } else if (!name.includes('/') && GLib.file_test(bundled, GLib.FileTest.EXISTS)) {
+                player.play_from_file(Gio.File.new_for_path(bundled),
+                    'Salto de punto de acceso Wi-Fi', this._soundCancellable);
             } else {
-                player.play_from_theme(name === 'warning' ? 'dialog-warning' : name,
+                // Evento del tema (o archivo que ya no existe): se usa el tema.
+                const event = name === 'warning' ? 'dialog-warning'
+                    : (name && !name.includes('/') ? name : FALLBACK_SOUND_EVENT);
+                player.play_from_theme(event,
                     'Salto de punto de acceso Wi-Fi', this._soundCancellable);
             }
         } catch (e) {
