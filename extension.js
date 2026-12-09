@@ -34,6 +34,10 @@ const DEFAULT_INTERNET_HOST = '8.8.8.8';
 
 // Segundos que dura la vista previa de la insignia ("Probar ícono").
 const PREVIEW_SECONDS = 8;
+// Sonidos del aviso de salto: los propios viven en sounds/<nombre>.wav; el
+// resto del valor de 'roam-sound' es el nombre de un evento del tema de
+// sonidos del sistema (bell, dialog-warning, message-new-instant…).
+const BUNDLED_SOUNDS = ['rana', 'salto', 'pop7', 'pop9'];
 
 // Orden de severidad de cada tier, para saber si un cambio es una mejora o
 // un empeoramiento (y decidir el nivel del log: info al mejorar, warning al
@@ -913,11 +917,11 @@ class PingIndicator extends PanelMenu.Button {
             if (this._soundCancellable) this._soundCancellable.cancel();
             this._soundCancellable = new Gio.Cancellable();
             const name = this._settings.get_string('roam-sound');
-            if (name === 'rana' || name === 'salto' || name === 'pop') {
+            if (BUNDLED_SOUNDS.includes(name)) {
                 const file = Gio.File.new_for_path(`${this._extensionPath}/sounds/${name}.wav`);
                 player.play_from_file(file, 'Salto de punto de acceso Wi-Fi', this._soundCancellable);
             } else {
-                player.play_from_theme(name === 'warning' ? 'dialog-warning' : 'bell',
+                player.play_from_theme(name === 'warning' ? 'dialog-warning' : name,
                     'Salto de punto de acceso Wi-Fi', this._soundCancellable);
             }
         } catch (e) {

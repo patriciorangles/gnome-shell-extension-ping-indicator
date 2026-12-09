@@ -408,12 +408,19 @@ export default class PingIndicatorPreferences extends ExtensionPreferences {
         settings.bind(PrefsKeys.ROAM_SOUND_ENABLED, soundRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         wifiGroup.add(soundRow);
 
+        // [valor guardado, etiqueta, ¿es un archivo propio (sounds/*.wav)?]
         const SOUNDS = [
-            ['rana', _('Rana (ribbit)')],
-            ['salto', _('Salto (boing)')],
-            ['pop', _('Pop')],
-            ['bell', _('Campana del sistema')],
-            ['warning', _('Alerta del sistema')]
+            ['rana', _('Rana (ribbit)'), true],
+            ['salto', _('Salto (boing)'), true],
+            ['pop7', _('Pop corto'), true],
+            ['pop9', _('Pop burbuja'), true],
+            ['bell', _('Sistema: campana'), false],
+            ['dialog-warning', _('Sistema: alerta'), false],
+            ['dialog-information', _('Sistema: aviso'), false],
+            ['message-new-instant', _('Sistema: mensaje nuevo'), false],
+            ['device-added', _('Sistema: dispositivo conectado'), false],
+            ['device-removed', _('Sistema: dispositivo desconectado'), false],
+            ['complete', _('Sistema: completado'), false]
         ];
         const soundChoiceRow = new Adw.ComboRow({
             title: _('Sonido'),
@@ -431,10 +438,10 @@ export default class PingIndicatorPreferences extends ExtensionPreferences {
             valign: Gtk.Align.CENTER
         });
         testButton.connect('clicked', () => {
-            const name = SOUNDS[soundChoiceRow.selected][0];
-            const argv = (name === 'rana' || name === 'salto' || name === 'pop')
+            const [name, , bundled] = SOUNDS[soundChoiceRow.selected];
+            const argv = bundled
                 ? ['pw-play', `${this.path}/sounds/${name}.wav`]
-                : ['canberra-gtk-play', '-i', name === 'warning' ? 'dialog-warning' : 'bell'];
+                : ['canberra-gtk-play', '-i', name];
             try {
                 Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE);
             } catch (e) {
