@@ -815,7 +815,9 @@ class PingIndicator extends PanelMenu.Button {
     _onRoam(ev) {
         if (this._disposed) return;
         this._roamEvents.push(ev);
-        const desc = ap => `${ap.band} canal ${ap.channel} (${ap.bssid.slice(-5)})`;
+        const desc = ap => (ap && ap.bssid)
+            ? `${ap.band} canal ${ap.channel} (${ap.bssid.slice(-5)})`
+            : 'un punto de acceso (aún sin datos)';
         // Dos bandas del MISMO equipo (2.4 ↔ 5 GHz) o dos equipos distintos
         // (router + repetidor): el arreglo no es el mismo, por eso se distingue.
         const kind = sameDevice(ev.from.bssid, ev.to.bssid)
@@ -835,7 +837,9 @@ class PingIndicator extends PanelMenu.Button {
     // el historial para que se entienda, pero NO cuenta para el rebote.
     _onSelfSwitch(ev) {
         if (this._disposed) return;
-        const desc = ap => `${ap.band} canal ${ap.channel} (${ap.bssid.slice(-5)})`;
+        const desc = ap => (ap && ap.bssid)
+            ? `${ap.band} canal ${ap.channel} (${ap.bssid.slice(-5)})`
+            : 'un punto de acceso (aún sin datos)';
         this._logEvent('info', `Wi-Fi "${ev.ssid}": reconectado a ${desc(ev.to)} (cambio hecho desde el indicador, no cuenta como salto)`);
     }
 
