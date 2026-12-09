@@ -913,7 +913,7 @@ class PingIndicator extends PanelMenu.Button {
             if (this._soundCancellable) this._soundCancellable.cancel();
             this._soundCancellable = new Gio.Cancellable();
             const name = this._settings.get_string('roam-sound');
-            if (name === 'rana' || name === 'salto') {
+            if (name === 'rana' || name === 'salto' || name === 'pop') {
                 const file = Gio.File.new_for_path(`${this._extensionPath}/sounds/${name}.wav`);
                 player.play_from_file(file, 'Salto de punto de acceso Wi-Fi', this._soundCancellable);
             } else {

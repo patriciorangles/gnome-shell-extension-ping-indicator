@@ -411,6 +411,7 @@ export default class PingIndicatorPreferences extends ExtensionPreferences {
         const SOUNDS = [
             ['rana', _('Rana (ribbit)')],
             ['salto', _('Salto (boing)')],
+            ['pop', _('Pop')],
             ['bell', _('Campana del sistema')],
             ['warning', _('Alerta del sistema')]
         ];
@@ -431,7 +432,7 @@ export default class PingIndicatorPreferences extends ExtensionPreferences {
         });
         testButton.connect('clicked', () => {
             const name = SOUNDS[soundChoiceRow.selected][0];
-            const argv = (name === 'rana' || name === 'salto')
+            const argv = (name === 'rana' || name === 'salto' || name === 'pop')
                 ? ['pw-play', `${this.path}/sounds/${name}.wav`]
                 : ['canberra-gtk-play', '-i', name === 'warning' ? 'dialog-warning' : 'bell'];
             try {

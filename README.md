@@ -37,7 +37,7 @@ Pensado para redes con varios equipos con el mismo nombre (mesh, repetidores, ba
   - si el punto fijado se vuelve débil y otro de la misma red se ve claramente mejor.
 - **Conectarte a otras redes** desde el mismo menú: las guardadas se activan directo; las nuevas piden la contraseña con el diálogo de GNOME (las marcadas con 🔒 son protegidas).
 - **Candado verde** en el panel mientras haya un punto de acceso fijado, para no olvidarlo. Si hay rebote, se muestra el ícono rojo en su lugar.
-- **Sonido al saltar** de punto de acceso (rana, boing o sonidos del sistema), para enterarte aunque estés concentrado en otra cosa. Suena una vez cada 3 s como máximo.
+- **Sonido al saltar** de punto de acceso (rana, boing, pop o sonidos del sistema), para enterarte aunque estés concentrado en otra cosa. Suena una vez cada 3 s como máximo.
 - Opción "Probar ícono y sonido de rebote (8 s)" para ver y oír cómo sería.
 
 ### 5. Configuración visual
