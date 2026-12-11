@@ -496,12 +496,8 @@ export default class PingIndicatorPreferences extends ExtensionPreferences {
         testButton.connect('clicked', () => {
             const choice = SOUNDS[soundChoiceRow.selected];
             if (!choice) return;
-            const argv = ['pw-play', choice.path];
-            try {
-                Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE);
-            } catch (e) {
-                console.error(`[ping-indicator] no se pudo probar el sonido: ${e}`);
-            }
+            // La extensión muestra el ícono y reproduce el sonido elegido.
+            settings.set_int('preview-request', settings.get_int('preview-request') + 1);
         });
         soundChoiceRow.add_suffix(testButton);
         wifiGroup.add(soundChoiceRow);

@@ -96,6 +96,10 @@
       <default>true</default>
       <summary>Play a sound each time the Wi-Fi jumps between access points</summary>
     </key>
+    <key name="preview-request" type="i">
+      <default>0</default>
+      <summary>Contador interno: cada cambio dispara la vista previa del ícono y el sonido</summary>
+    </key>
     <key name="roam-sound" type="s">
       <default>'pop7'</default>
       <summary>Sound for Wi-Fi jumps: name of a bundled sound (rana, salto, pop7, pop9), absolute path of a sound file, or a sound theme event name</summary>

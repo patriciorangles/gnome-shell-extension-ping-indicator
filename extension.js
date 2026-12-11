@@ -213,6 +213,17 @@ class PingIndicator extends PanelMenu.Button {
         this._wifiSubMenu = new PopupMenu.PopupSubMenuMenuItem('Wi-Fi');
         this._wifiSubMenu.visible = false;
         this.menu.addMenuItem(this._wifiSubMenu);
+        // Atajo directo (sin abrir el submenú): fijar el punto de acceso al
+        // que ya estás conectado, o soltarlo si ya hay uno fijo.
+        this._quickPinItem = new PopupMenu.PopupMenuItem('Fijar al punto de acceso actual');
+        this._quickPinItem.visible = false;
+        this._quickPinItem.connect('activate', () => {
+            const snap = this._wifi ? this._wifi.snapshot() : null;
+            if (!snap) return;
+            if (snap.pinned) this._pinAp(null);
+            else if (snap.active) this._pinAp(snap.active.bssid);
+        });
+        this.menu.addMenuItem(this._quickPinItem);
         this.menu.connect('open-state-changed', (_menu, open) => {
             if (open) this._rebuildWifiMenu();
         });
@@ -284,6 +295,10 @@ class PingIndicator extends PanelMenu.Button {
 
             // Monitoreo de saltos entre puntos de acceso Wi-Fi: se puede
             // apagar/encender desde las preferencias sin reiniciar nada.
+            // "Probar" de las preferencias: muestra el ícono y suena igual
+            // que la opción del menú.
+            this._previewHandler = this._settings.connect(
+                'changed::preview-request', () => this._previewBadge());
             this._wifiHandler = this._settings.connect(
                 'changed::wifi-watch-enabled',
                 () => this._startWifi()
@@ -992,6 +1007,17 @@ class PingIndicator extends PanelMenu.Button {
         };
 
         const snap = this._wifi.snapshot();
+        if (this._quickPinItem) {
+            if (snap && snap.pinned) {
+                this._quickPinItem.label.text = `Soltar punto fijo (${snap.pinned.slice(-5)}) — volver a automático`;
+                this._quickPinItem.visible = true;
+            } else if (snap && snap.active && snap.active.bssid) {
+                this._quickPinItem.label.text = `Fijar al punto actual (${snap.active.band} canal ${snap.active.channel}, ${snap.active.bssid.slice(-5)})`;
+                this._quickPinItem.visible = true;
+            } else {
+                this._quickPinItem.visible = false;
+            }
+        }
         if (!snap) {
             this._wifiSubMenu.label.text = 'Wi-Fi';
             addInfo('Sin adaptador Wi-Fi');
@@ -1130,6 +1156,10 @@ class PingIndicator extends PanelMenu.Button {
         if (this._settingsHandler) {
             this._settings.disconnect(this._settingsHandler);
             this._settingsHandler = null;
+        }
+        if (this._previewHandler) {
+            this._settings.disconnect(this._previewHandler);
+            this._previewHandler = null;
         }
         if (this._settingsHandlerFast) {
             this._settings.disconnect(this._settingsHandlerFast);
